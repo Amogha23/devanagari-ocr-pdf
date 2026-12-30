@@ -1,0 +1,57 @@
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Tesseract-OCR (via winget / choco)
+        shell: pwsh
+        run: |
+          choco install tesseract -y --no-progress
+          echo "C:\Program Files\Tesseract-OCR" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Fetch Noto Devanagari fonts & tessdata_best models
+        run: python scripts/fetch_assets.py --with-tessdata --langs hin,mar,san,nep,eng
+
+      - name: Run automated tests
+        shell: pwsh
+        run: |
+          $env:TESSDATA_PREFIX = "$PWD\assets\tessdata"
+          pytest -v
+
+      - name: Build Windows executable with PyInstaller
+        run: pyinstaller --clean --noconfirm devanagari_ocr.spec
+
+      - name: Package portable Windows bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path release\devanagari-ocr-pdf\tessdata | Out-Null
+          Copy-Item dist\devanagari-ocr-pdf.exe release\devanagari-ocr-pdf\
+          Copy-Item assets\tessdata\*.traineddata release\devanagari-ocr-pdf\tessdata\
+          Copy-Item README.md release\devanagari-ocr-pdf\
+          Compress-Archive -Path release\devanagari-ocr-pdf -DestinationPath devanagari-ocr-pdf-windows.zip
+
+      - name: Upload Windows EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: devanagari-ocr-pdf-windows
+          path: devanagari-ocr-pdf-windows.zip

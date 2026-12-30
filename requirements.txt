@@ -1,0 +1,7 @@
+pymupdf>=1.24.0
+pytesseract>=0.3.13
+opencv-python-headless>=4.10.0
+numpy>=1.26.0
+pillow>=10.4.0
+fpdf2>=2.9.0
+uharfbuzz>=0.39.0
